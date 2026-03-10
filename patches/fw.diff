@@ -1,3 +1,13 @@
+diff --git a/.gitignore b/.gitignore
+index b16b6a0..5f21fe6 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -36,4 +36,5 @@
+ *.su
+ 
+ build/
++build_sdimg/
+ .Xil
 diff --git a/Makefile b/Makefile
 index b06bc25..032a8c0 100644
 --- a/Makefile

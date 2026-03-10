@@ -593,6 +593,15 @@ index 000000000..2c7acd1a9
 +set_false_path -from [get_pins {i_system_wrapper/system_i/axi_ad9361/inst/i_rx/i_up_adc_common/up_adc_gpio_out_int_reg[0]/C}]
 +set_false_path -from [get_pins {i_system_wrapper/system_i/axi_ad9361/inst/i_tx/i_up_dac_common/up_dac_gpio_out_int_reg[0]/C}]
 +
++# PL LED0 on J20
++set_property PACKAGE_PIN J20 [get_ports pl_led0]
++set_property IOSTANDARD LVCMOS33 [get_ports pl_led0]
++
++# PL LED1 on H20
++set_property PACKAGE_PIN H20 [get_ports pl_led1]
++set_property IOSTANDARD LVCMOS33 [get_ports pl_led1]
++
+
 diff --git a/projects/libre/system_project.tcl b/projects/libre/system_project.tcl
 new file mode 100644
 index 000000000..f1ec5fa0f
@@ -708,7 +717,10 @@ index 000000000..04d56ae61
 +
 +  output          pl_spi_clk_o,
 +  output          pl_spi_mosi,
-+  input           pl_spi_miso
++  input           pl_spi_miso,
++  
++  output          pl_led0,
++  output          pl_led1
 + 
 +  );
 +
@@ -730,6 +742,15 @@ index 000000000..04d56ae61
 +              gpio_status}));     //  7: 0
 +
 +  assign gpio_i[16:14] = gpio_o[16:14];
++
++  // Use gpio_o[17], gpio_o[18] as LED's output
++  assign pl_led0   = gpio_o[17];
++  assign gpio_i[17] = 1'b0;     // not used as input
++  assign gpio_t[17] = 1'b0;     // drive as output
++  assign pl_led1   = gpio_o[18];
++  assign gpio_i[18] = 1'b0;     // not used as input
++  assign gpio_t[18] = 1'b0;     // drive as output
++
 +
 +  system_wrapper i_system_wrapper (
 +    .ddr_addr (ddr_addr),

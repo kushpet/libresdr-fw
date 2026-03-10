@@ -1,9 +1,9 @@
 diff --git a/arch/arm/boot/dts/zynq-libre.dts b/arch/arm/boot/dts/zynq-libre.dts
 new file mode 100644
-index 000000000000..3c8d127b7329
+index 000000000000..fdd8d9ee0007
 --- /dev/null
 +++ b/arch/arm/boot/dts/zynq-libre.dts
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,67 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + *
@@ -41,10 +41,16 @@ index 000000000000..3c8d127b7329
 +	
 +	leds {
 +		compatible = "gpio-leds";
-+		led0 {
-+			label = "led0:green";
-+			gpios = <&gpio0 15 0>;
-+			linux,default-trigger = "heartbeat";
++
++		pl_led0 {
++		    label = "pl_led0:blue";
++		    gpios = <&gpio0 71 0>;   /* EMIO GPIO_0[17] -> J20 via pl_led0 */		    
++		};
++
++		pl_led1 {
++		    label = "pl_led1:blue";
++		    gpios = <&gpio0 72 0>;   /* EMIO GPIO_0[18] -> H20 via pl_led1 */
++		    linux,default-trigger = "heartbeat";
 +		};
 +	};
 +
@@ -67,7 +73,7 @@ index 000000000000..3c8d127b7329
 +	
 diff --git a/arch/arm/boot/dts/zynq-libre.dtsi b/arch/arm/boot/dts/zynq-libre.dtsi
 new file mode 100644
-index 000000000000..00bdabd14a46
+index 000000000000..550491afc67f
 --- /dev/null
 +++ b/arch/arm/boot/dts/zynq-libre.dtsi
 @@ -0,0 +1,453 @@
@@ -166,7 +172,7 @@ index 000000000000..00bdabd14a46
 +		#size-cells = <1>;
 +		spi-tx-bus-width = <1>;
 +		spi-rx-bus-width = <4>;
-+		compatible = "n25q256a", "n25q512a", "jedec,spi-nor"; /* same as S25FL256 */
++		compatible = "winbond,w25q256", "jedec,spi-nor";
 +		reg = <0x0>;
 +		spi-max-frequency = <50000000>;
 +		partition@qspi-fsbl-uboot {
@@ -816,3 +822,45 @@ index 000000000000..6d7d9caf610c
 +CONFIG_DEBUG_LL=y
 +CONFIG_DEBUG_ZYNQ_UART0=y
 +CONFIG_EARLY_PRINTK=y
+diff --git a/drivers/mtd/spi-nor/core.c b/drivers/mtd/spi-nor/core.c
+index 319bd445f53c..023fc9941176 100644
+--- a/drivers/mtd/spi-nor/core.c
++++ b/drivers/mtd/spi-nor/core.c
+@@ -2393,7 +2393,36 @@ static const struct flash_info *spi_nor_read_id(struct spi_nor *nor)
+ 			if (id[0] == CFI_MFR_MICRON || id[0] == CFI_MFR_ST)
+ 				dev_info(nor->dev, "SPI-NOR-UniqueID %*phN\n",
+ 					 SPI_NOR_MAX_EDID_LEN - info->id_len, &id[info->id_len]);
+-			return info;
++		   	if (id[0] == CFI_MFR_WINBND) {
++		       	u8 uid[8] = { 0 };
++
++		       	if (nor->spimem) {
++			   	struct spi_mem_op op =
++			       	SPI_MEM_OP(SPI_MEM_OP_CMD(0x4b, 1),
++				          	SPI_MEM_OP_ADDR(32, 0, 1),   /* 4 dummy bytes */
++				          	SPI_MEM_OP_NO_DUMMY,
++				          	SPI_MEM_OP_DATA_IN(sizeof(uid), uid, 1));
++
++			   		if (!spi_mem_exec_op(nor->spimem, &op))
++			       		dev_info(nor->dev, "SPI-NOR-UniqueID %*phN\n",
++				        		(int)sizeof(uid), uid);
++		       	} else if (nor->controller_ops && nor->controller_ops->read_reg) {
++			   		/* Old mode via read_reg: sending 0x4B + 4 dummy + 8 bytes */
++			   		u8 cmd_dummy[5] = { 0x4b, 0, 0, 0, 0 };
++
++			   		/* 1) Send command + 4 dummy as write_reg, if needed */
++			   		if (!nor->controller_ops->write_reg ||
++			       		!nor->controller_ops->write_reg(nor, cmd_dummy[0],
++				                               &cmd_dummy[1], 4)) {
++			       		/* 2) read 8 data bytes */
++			       		if (!nor->controller_ops->read_reg(nor, 0x4b,
++				                                  uid, sizeof(uid)))
++				   			dev_info(nor->dev, "SPI-NOR-UniqueID %*phN\n",
++				            		(int)sizeof(uid), uid);
++					}
++		    		}
++			}			
++		   	return info;
+ 		}
+ 	}
+ 
